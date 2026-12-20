@@ -17,6 +17,11 @@ Example usage:
 """
 
 from inspect_mlflow.comparison._compare import compare_evals
+from inspect_mlflow.comparison._multi import (
+    MultiComparisonResult,
+    PairwiseComparison,
+    compare_multi,
+)
 from inspect_mlflow.comparison._statistics import cohens_d
 from inspect_mlflow.comparison._types import (
     ComparisonResult,
@@ -27,7 +32,10 @@ from inspect_mlflow.comparison._types import (
 __all__ = [
     "ComparisonResult",
     "MetricComparison",
+    "MultiComparisonResult",
+    "PairwiseComparison",
     "SampleComparison",
     "cohens_d",
     "compare_evals",
+    "compare_multi",
 ]

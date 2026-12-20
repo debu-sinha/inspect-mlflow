@@ -33,8 +33,65 @@ Output:
    Regressions: 2, Improvements: 1, Unchanged: 2
    Candidate won on 1 of 5 samples (20.0%)
 
-Features
---------
+How sample IDs match
+--------------------
+
+Both comparison functions pair samples by the exact text of the ID and the
+epoch. Integer ``1`` matches string ``"1"``, while ``"01"`` identifies a separate
+example. Earlier versions could silently discard a row when those spellings
+appeared together. Duplicate keys within one log now raise ``ValueError``.
+``compare_evals`` can still track the same ID across different epochs.
+
+Comparing several runs
+----------------------
+
+Choose one scorer and a family of comparisons before looking at the scores.
+Give each run a distinct label, even when two runs use the same model.
+
+.. code-block:: python
+
+   from inspect_mlflow import compare_multi
+
+   logs = {
+       "current": "logs/current.eval",
+       "short": "logs/short.eval",
+       "long": "logs/long.eval",
+   }
+   result = compare_multi(logs, scorer="match", baseline="current")
+   for label, mean in result.leaderboard.items():
+       print(label, mean)
+   for (first, second), pair in result.comparisons.items():
+       print(first, second, pair.delta, pair.p_value, pair.adjusted_p_value)
+
+With five runs, a named baseline gives four tests. Pass ``baseline=None``
+to test all ten unordered pairs instead. Each pair appears once, with the
+baseline first or, for all pairs, in input order. A positive delta means
+the second run scored higher. The leaderboard sorts by descending sample
+mean and preserves input order for ties. Ranking alone says nothing about
+significance.
+
+Each call applies Holm's correction across the chosen family. The
+``significant`` flag compares the adjusted p-value with ``significance``
+(default 0.05). Separate calls for other scorers or families receive
+separate corrections. Picking the highest-scoring run as a baseline after
+seeing the results invalidates a prespecified baseline analysis.
+
+Use successful logs for the same task with the same independent examples,
+one observation per ID, matching epochs and a finite scalar score for each
+example. Verify that IDs refer to the same examples and scorer settings
+across runs. Failed or invalidated samples, incomplete runs, missing scores,
+mismatched panels, duplicate IDs and repeated epochs raise an error.
+Inspect's C, I, P and N map to 1, 0, 0.5 and 0.
+The means and tests use these per-sample values, independent of any
+aggregate metrics stored in the logs.
+
+For binary scores the two-sided exact McNemar test uses the discordant
+pairs. Other scores use a paired permutation test with 10,000 random
+swaps of the run labels across the sample set (seed 42). This assumes
+the two scores within each pair are exchangeable under the null.
+
+Two-run features
+----------------
 
 - **Sample alignment** by ``(id, epoch)`` key with string/int ID normalization
 - **Automatic test selection**: McNemar's test for binary scores (0/1), bootstrap CI for continuous

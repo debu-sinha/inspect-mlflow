@@ -22,8 +22,11 @@ import contextlib
 from inspect_mlflow.comparison import (
     ComparisonResult,
     MetricComparison,
+    MultiComparisonResult,
+    PairwiseComparison,
     SampleComparison,
     compare_evals,
+    compare_multi,
 )
 from inspect_mlflow.tracing import MlflowTracingHooks
 from inspect_mlflow.tracking import MlflowTrackingHooks
@@ -33,8 +36,11 @@ __all__ = [
     "MetricComparison",
     "MlflowTracingHooks",
     "MlflowTrackingHooks",
+    "MultiComparisonResult",
+    "PairwiseComparison",
     "SampleComparison",
     "compare_evals",
+    "compare_multi",
     "import_mlflow_traces",
 ]
 

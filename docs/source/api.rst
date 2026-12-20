@@ -17,6 +17,10 @@ API Reference
    :members:
    :undoc-members:
 
+.. automodule:: inspect_mlflow.comparison._multi
+   :members:
+   :undoc-members:
+
 .. automodule:: inspect_mlflow.comparison._types
    :members:
    :undoc-members:
