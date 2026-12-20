@@ -33,6 +33,15 @@ Output:
    Regressions: 2, Improvements: 1, Unchanged: 2
    Candidate won on 1 of 5 samples (20.0%)
 
+How sample IDs match
+--------------------
+
+Both comparison functions pair samples by the exact text of the ID and the
+epoch. Integer ``1`` matches string ``"1"``, while ``"01"`` identifies a separate
+example. Earlier versions could silently discard a row when those spellings
+appeared together. Duplicate keys within one log now raise ``ValueError``.
+``compare_evals`` can still track the same ID across different epochs.
+
 Comparing several runs
 ----------------------
 

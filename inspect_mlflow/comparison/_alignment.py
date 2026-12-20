@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from logging import getLogger
-from typing import Any
 
 from inspect_ai.log._log import EvalLog, EvalSample
 
@@ -41,16 +40,12 @@ def align_samples(
 
     Returns:
         List of AlignedSample pairs, ordered by (id, epoch).
-    """
-    baseline_samples = baseline_log.samples or []
-    candidate_samples = candidate_log.samples or []
 
-    baseline_map: dict[tuple[Any, int], EvalSample] = {
-        (_sample_key(s.id), s.epoch): s for s in baseline_samples
-    }
-    candidate_map: dict[tuple[Any, int], EvalSample] = {
-        (_sample_key(s.id), s.epoch): s for s in candidate_samples
-    }
+    Raises:
+        ValueError: If a log contains two samples with the same ID text and epoch.
+    """
+    baseline_map = _index_samples(baseline_log, "baseline")
+    candidate_map = _index_samples(candidate_log, "candidate")
 
     all_keys = sorted(
         set(baseline_map.keys()) | set(candidate_map.keys()),
@@ -87,7 +82,25 @@ def align_samples(
     return aligned
 
 
+def _index_samples(log: EvalLog, label: str) -> dict[tuple[int | str, int], EvalSample]:
+    index: dict[tuple[int | str, int], EvalSample] = {}
+    for sample in log.samples or []:
+        key = (_sample_key(sample.id), sample.epoch)
+        if key in index:
+            raise ValueError(f"Duplicate sample in {label} for ID {key[0]!r}, epoch {key[1]}")
+        index[key] = sample
+    return index
+
+
 def _sample_key(sample_id: int | str) -> int | str:
-    if isinstance(sample_id, str) and sample_id.isdigit():
-        return int(sample_id)
-    return sample_id
+    """Match Inspect's str(id) identity while keeping numeric IDs in numeric order."""
+    if isinstance(sample_id, int) or not sample_id.isascii():
+        return sample_id
+    # Conversion must preserve the exact spelling. For example, "01" and "1"
+    # can identify two independent samples in the same Inspect log.
+    try:
+        number = int(sample_id)
+        return number if str(number) == sample_id else sample_id
+    except ValueError:
+        # Includes text IDs longer than Python's integer conversion limit.
+        return sample_id

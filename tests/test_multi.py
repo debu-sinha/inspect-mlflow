@@ -7,7 +7,7 @@ from math import inf, nan
 import pytest
 from inspect_ai.log import EvalResults
 
-from inspect_mlflow import compare_multi
+from inspect_mlflow import compare_evals, compare_multi
 from inspect_mlflow.comparison._multi import _exact_mcnemar, _holm
 from tests.test_comparison import _make_eval_log, _make_sample
 
@@ -79,6 +79,34 @@ def test_align_before_testing_and_normalize_numeric_ids():
     second.samples[0].id = "0"
     with pytest.raises(ValueError, match="duplicate"):
         compare_multi(logs, scorer="acc", baseline="a")
+
+
+def test_both_apis_preserve_distinct_inspect_ids():
+    # Inspect records by (str(id), epoch). Padded IDs can have different outcomes.
+    ids = ["1", "01", "001", "²", "\u0661", "-1", "-0", "0", "1_0", "+1", " 1", "8" * 5000]
+    first = _make_eval_log(samples=[_make_sample(i, scores={"acc": 0}) for i in ids])
+    second = _make_eval_log(
+        samples=[
+            _make_sample(int(i) if i in ("1", "-1", "0") else i, scores={"acc": int(i == "01")})
+            for i in reversed(ids)
+        ]
+    )
+    pair = compare_evals(first, second)
+    assert pair.aligned_count == len(ids)
+    assert pair.new_count == pair.missing_count == 0
+    assert [s.id for s in pair.improvements] == ["01"]
+    assert {str(s.id) for s in pair.samples} == set(ids)
+    result = compare_multi({"a": first, "b": second}, scorer="acc", baseline="a")
+    assert result.sample_count == len(ids)
+    assert result.comparisons["a", "b"].delta == 1 / len(ids)
+
+
+@pytest.mark.parametrize("duplicate", ["baseline", "candidate"])
+def test_compare_evals_rejects_ambiguous_ids_in_one_epoch(duplicate):
+    logs = {"baseline": _run(0, 1), "candidate": _run(1, 0)}
+    logs[duplicate].samples.append(_make_sample("1", scores={"acc": 0}))
+    with pytest.raises(ValueError, match=f"Duplicate sample in {duplicate}.*epoch 1"):
+        compare_evals(**logs)
 
 
 def test_continuous_scores_are_paired_and_reproducible():
